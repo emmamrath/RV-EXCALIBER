@@ -94,7 +94,6 @@ ratio_ci <- function(o, e) {
 all_df <- sum_df |>
   dplyr::mutate(
     ratio_obs_exp = observed / expected,
-    q_BH          = stats::p.adjust(p, method = "BH"),
     rank_p        = rank(p, ties.method = "min")
   ) |>
   dplyr::rowwise() |>
@@ -162,13 +161,13 @@ readr::write_tsv(candidate_df, file.path(out_dir, "candidate_genes.tsv"))
 readr::write_tsv(panel_df,      file.path(out_dir, "candidate_genes_panel.tsv"))
 
 cat("Genes tested:", nrow(all_df), "| Bonferroni threshold:", signif(0.05 / nrow(all_df), 3),
-    "| min q_BH:", signif(min(all_df$q_BH), 3), "\n")
+    "| min q_fdr_bh:", signif(min(all_df$q_fdr_bh), 3), "\n")
 cat("Suggestive (passing QC):", sum(candidate_df$report_status == "suggestive"),
     "| excluded by QC:", sum(candidate_df$report_status == "excluded_by_QC"), "\n")
 cat("Panel genes tested:", nrow(panel_df), "| not tested (below allele filter or no qualifying variants):",
     paste(missing_panel, collapse = ", "), "\n\n")
 
 print(as.data.frame(candidate_df |>
-  dplyr::select(Gene, observed, expected, ratio_obs_exp, ratio_ci_low, ratio_ci_high, p, q_BH,
+  dplyr::select(Gene, observed, expected, ratio_obs_exp, ratio_ci_low, ratio_ci_high, p, q_fdr_bh,
                 n_carriers, frac_hom_carriers, cohort_rate_ratio, report_status)), digits = 3)
 
