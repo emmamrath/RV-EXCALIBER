@@ -87,6 +87,26 @@
         $run_dir $ds $filt $run_dir/list_any_dodgy_looking_genes_to_exclude.txt 50
 ```
 
+- Final gene results table: all tested genes except problematic genes, with Bonferroni and BH FDR correction
+  (computed across all tested genes before exclusions), and per-gene unique variants, variant alleles, carriers and
+  frequencies in cases and gnomAD controls. Run after report_candidate_genes.R and gene_variant_frequencies.R.
+  Can be rerun on its own whenever the problematic-genes file is edited.
+
+  Problematic genes are excluded by four rules: artefact-prone gene families and many-homozygote carriers
+  (hardcoded in report_candidate_genes.R), cohort imbalance (binomial test, set in final_gene_results.R), and a
+  user-editable list of genes (one gene per line, # for comments; default `$run_dir/suspicious_genes.txt`).
+
+```
+      run_dir=<input and output directory>
+      ds=<cohort file prefix>
+      filt=<gnomad_filter>_0.5_<ethnicity_specification>_<rcc_or_hcc>
+      Rscript RV-EXCALIBER-fork/scripts/Rscripts/final_gene_results.R \
+        $run_dir $ds $filt $run_dir/suspicious_genes.txt
+```
+
+  Outputs in `$run_dir`: `final_gene_results_with_BH_excluding_problematic_genes.tsv` and
+  `final_gene_results_excluded_problematic_genes.tsv` (each excluded gene with the rule(s) it failed).
+
 ## Table of Contents
 
  - [Welcome](#welcome)

@@ -1,6 +1,8 @@
 #!/usr/bin/env Rscript
 # Per-gene variant counts and frequencies in cases and gnomAD controls, for genes without suspicious indel pairs.
 # Usage: Rscript gene_variant_frequencies.R run_dir dataset filter_string suspicious_genes_file [n_top]
+# This is not used to run an RV-EXCALIBER burden test.
+# It is used to view counts for the gene results from the burden test.
 
 options(width=250)
 suppressMessages(library(data.table))
