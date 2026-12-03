@@ -77,7 +77,7 @@
         <gnomad_filter>_0.5_<ethnicity_specification>_<rcc_or_hcc>
 ```
 
-- Output a table of the nominally significant genes, including for each gene: cases count, cases frequency, gnomad controls frequency
+- Output a table of the top genes by p-value (excluding genes in the problematic-genes list), including for each gene: cases count, cases frequency, gnomad controls frequency
 
 ```
       run_dir=<input and output directory>

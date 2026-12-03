@@ -119,7 +119,7 @@
 
 # Description:     conduct site-based intersection of input internal_study with high coverage coding (hcc) regions in gnomAD
 
-# Expected input:  can be one of < "hrr", "rcc" >
+# Expected input:  can be one of < "hcc", "rcc" >
 #                  "hcc" = high-coverage coding; "rcc" = regular-coverage coding
 
 # Notes:           high coverage coding regions are defined as sites in gnomAD that have >20X coverage in >90% of individuals

@@ -5,7 +5,7 @@
 # Adds multiple-testing corrections to an RV-EXCALIBER gene-level summary file:
 #   p_bonferroni : Bonferroni-adjusted p-value (p x number of genes tested, capped at 1)
 #                  A gene is significant if it's below 0.05,
-#                  which is the same as comparing the raw p-value with 0.05/1,131 = 4.4 × 10^-5.
+#                  which is the same as comparing the raw p-value with 0.05 / (number of genes tested).
 #   q_fdr_bh     : Benjamini-Hochberg false discovery rate q-value
 #                  It's less strict than Bonferroni, and usual for exploratory gene lists:
 #                  q < 0.10 means you expect fewer than 10% of genes below that cutoff to be false positives.

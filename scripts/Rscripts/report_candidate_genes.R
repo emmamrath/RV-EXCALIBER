@@ -4,12 +4,12 @@
 #
 # Builds a candidate-gene table from an RV-EXCALIBER run, with QC columns so artefacts are excluded by
 # stated rules rather than case by case. Genes passing QC are labelled "significant" (Bonferroni-adjusted
-# p < 0.05) or "suggestive" (nominal p < 0.05); genes failing QC are labelled "excluded_by_QC" regardless
-# of their p-value.
+# p < 0.05) or "suggestive" (nominal p < p_suggestive, or among the top_n_fallback genes by p, with at least
+# min_observed alleles); genes failing QC are labelled "excluded_by_QC" regardless of their p-value.
 #
 # Outputs (in out_dir):
 #   candidate_genes_all.tsv        every tested gene with estimates and QC columns
-#   candidate_genes.tsv genes meeting the suggestive criteria and passing QC
+#   candidate_genes.tsv            significant and suggestive genes, including those labelled excluded_by_QC
 #   candidate_genes_panel.tsv      pre-specified candidate genes, reported whatever their p-value
 #
 # In this script, artefact_regex flags gene families known to produce mapping artefacts.

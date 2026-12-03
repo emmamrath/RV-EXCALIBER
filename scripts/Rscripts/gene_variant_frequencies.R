@@ -3,6 +3,8 @@
 # Usage: Rscript gene_variant_frequencies.R run_dir dataset filter_string suspicious_genes_file [n_top]
 # This is not used to run an RV-EXCALIBER burden test.
 # It is used to view counts for the gene results from the burden test.
+# Note: n_variants_cases counts qualifying variant sites listed for the gene, including sites no case carries.
+# For variants actually carried by cases, use n_unique_variants_in_cases from final_gene_results.R.
 
 options(width=250)
 suppressMessages(library(data.table))
