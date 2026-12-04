@@ -6,16 +6,17 @@
 # (gene, variant, carrier), with an IGV locus, so the reads can be checked in the BAMs.
 #
 # Qualifying variants come from <ds>_variant_list_extracted_<filt>.txt.gz (the variants the burden test scored).
-# Genotypes come from the input plink files (<indir>/<ds>.bed/.bim/.fam), because <ds>_preprocessed.* is deleted at the
+# Genotypes come from the input plink files (<bfile>.bed/.bim/.fam), because <ds>_preprocessed.* is deleted at the
 # end of the internal RV-EXCALIBER script. Annotation (Func, ExonicFunc, gnomAD AF, pathogenic_missense) comes from
 # <ds>_pruned_annotation_for_R_input_<coverage>.tract.txt.gz.
 #
 # Usage:
-#   Rscript list_gene_case_variants.R <run_dir> <ds> <filt> <indir> <genes_file> [out_file] [plink]
+#   Rscript list_gene_case_variants.R <run_dir> <ds> <filt> <bfile> <genes_file> [out_file] [plink]
 #     run_dir    : RV-EXCALIBER output directory
-#     ds         : internal_dataset, e.g. ccvANDmpvardb.PASS.DPge10.rmv5dupls
+#     ds         : file prefix of the RV-EXCALIBER outputs in run_dir, e.g. ccvANDmpvardb.PASS.DPge10.rmv5dupls
 #     filt       : e.g. 0.001_0.5_nfe90_amr7_eas3_rcc (the last field is the coverage, e.g. rcc)
-#     indir      : directory with the input plink files <ds>.bed/.bim/.fam
+#     bfile      : input plink files as path + prefix, without extension (as for plink --bfile), i.e. <indir>/<name>
+#                  from the internal RunJob. Can differ from ds, e.g. when the run's output files were renamed.
 #     genes_file : one gene per line; lines starting with # are ignored
 #     out_file   : default <run_dir>/case_variants_for_IGV_<filt>.tsv
 #     plink      : plink 1.9 executable, default "plink" (module load plink first)
@@ -27,11 +28,11 @@
 options(width = 200, error = function() { traceback(2); quit(status = 1, save = "no") })
 
 args <- commandArgs(trailingOnly = TRUE)
-if (length(args) < 5) stop("Usage: Rscript list_gene_case_variants.R <run_dir> <ds> <filt> <indir> <genes_file> [out_file] [plink]")
+if (length(args) < 5) stop("Usage: Rscript list_gene_case_variants.R <run_dir> <ds> <filt> <bfile> <genes_file> [out_file] [plink]")
 run_dir    <- args[1]
 ds         <- args[2]
 filt       <- args[3]
-indir      <- args[4]
+bfile      <- args[4]
 genes_file <- args[5]
 out_file   <- if (length(args) >= 6) args[6] else file.path(run_dir, paste0("case_variants_for_IGV_", filt, ".tsv"))
 plink      <- if (length(args) >= 7) args[7] else "plink"
@@ -89,15 +90,18 @@ if (anyNA(vl$variant)) {
 
 tmp <- tempfile("case_variants_")
 dir.create(tmp)
-bim <- data.table::fread(file.path(indir, paste0(ds, ".bim")), header = FALSE)
+for (ext in c(".bed", ".bim", ".fam")) {
+  if (!file.exists(paste0(bfile, ext))) stop("Input plink file not found: ", paste0(bfile, ext))
+}
+bim <- data.table::fread(paste0(bfile, ".bim"), header = FALSE)
 bim[, V2 := paste0(V1, ":", V4, ":", V6, ":", V5)]
 data.table::fwrite(bim, file.path(tmp, "re.bim"), sep = "\t", col.names = FALSE)
 writeLines(unique(vl$variant), file.path(tmp, "extract.txt"))
 
 status <- system2(plink, c("--noweb", "--silent",
-                           "--bed", file.path(indir, paste0(ds, ".bed")),
+                           "--bed", paste0(bfile, ".bed"),
                            "--bim", file.path(tmp, "re.bim"),
-                           "--fam", file.path(indir, paste0(ds, ".fam")),
+                           "--fam", paste0(bfile, ".fam"),
                            "--extract", file.path(tmp, "extract.txt"),
                            "--keep-allele-order", "--recode", "A",
                            "--out", file.path(tmp, "geno")))
@@ -151,4 +155,3 @@ cat("Per gene:\n")
 print(res[, .(variants = data.table::uniqueN(variant), carriers = data.table::uniqueN(sample),
               alleles = sum(alt_alleles)), by = Gene])
 cat("\nWritten:", out_file, "\n")
-
