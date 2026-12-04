@@ -44,8 +44,7 @@ for f in \
     "${run_dir}/${ds}_variant_list_extracted_${filt}.txt.gz" \
     "${run_dir}/gnomAD_variant_list_extracted_${filt}.txt.gz" \
     "${run_dir}/${ds}_preprocessed.mod.frq" \
-    "${run_dir}/${ds}_preprocessed_indels.raw" \
-    "${problematic_file}"; do
+    "${run_dir}/${ds}_preprocessed_indels.raw"; do
     if [[ ! -f ${f} ]]; then
         echo "Error: missing input: ${f}" >&2
         inputs_ok=0
@@ -57,6 +56,13 @@ fi
 
 if [[ ! -f ${gnomad_ac_file} ]]; then
     echo "Note: gnomAD AC file not found (${gnomad_ac_file}); n_variants_in_controls will be NA"
+fi
+
+# Problematic-genes file: if missing, create one with only a comment line, so no genes are excluded on that rule.
+# (A comment line, not an empty file: fread in gene_variant_frequencies.R fails on an empty file.)
+if [[ ! -f ${problematic_file} ]]; then
+    echo "# no problematic genes; created $(date '+%F %T') by get_final_gene_results_rvexcaliber.sh" > ${problematic_file}
+    echo "Note: ${problematic_file} not found; created it with no genes"
 fi
 
 echo "Scripts from: ${rscripts}" | tee ${log}
