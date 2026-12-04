@@ -68,6 +68,14 @@ fi
 echo "Scripts from: ${rscripts}" | tee ${log}
 echo "Commit: $(git -C "${rscripts}" rev-parse --short HEAD 2>/dev/null || echo unknown)" | tee -a ${log}
 
+summary_file=${run_dir}/rvexcaliber_testing_${ds}_SummaryAssociations_allele_filter_${filt}_iCFgCFadjust_rvexcaliber_base.txt
+
+echo -e "\n=== 0a. qq_midp_rvexcaliber.R ===" | tee -a ${log}
+Rscript ${rscripts}/qq_midp_rvexcaliber.R ${summary_file} ${run_dir}/qqplots 2>&1 | tee -a ${log}
+
+echo -e "\n=== 0b. multiple_testing_correction.R ===" | tee -a ${log}
+Rscript ${rscripts}/multiple_testing_correction.R ${summary_file} 2>&1 | tee -a ${log}
+
 echo -e "\n=== 1. report_candidate_genes.R ===" | tee -a ${log}
 Rscript ${rscripts}/report_candidate_genes.R ${run_dir} ${ds} ${filt} 2>&1 | tee -a ${log}
 
