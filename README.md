@@ -134,9 +134,6 @@ bash $rv_shell/extract_gnomad_qualifying_AC.sh $outdir $filt /srv/scratch/z35315
 ./get_final_gene_results_rvexcaliber.RunJob_with_gnomad_ac.sh
 
 
-
-
-
 cat get_RVBurdenMatrix_internal_rvexcaliber.clean.RunJob.sh
 #!/bin/bash
 set -euo pipefail
