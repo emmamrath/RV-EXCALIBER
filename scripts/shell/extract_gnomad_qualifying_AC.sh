@@ -7,15 +7,23 @@
 #   gnomad_vcf_pattern: path with {chr} where the chromosome goes, e.g.
 #     /path/gnomad.exomes.r2.1.1.sites.{chr}.vcf.bgz   (one file per chromosome)
 #     /path/gnomad.exomes.r2.1.1.sites.vcf.bgz         (one file for all chromosomes)
+# Without the 4th input parameter, this script will look up all ~20,000 genes.
+# Use the genes_file parameter to restrict the look up to only your genes of interest
+# (eg. the ones that burden test found to have a higher burden in cases and thus these genes will be reported).
 set -euo pipefail
-run_dir=$1; filt=$2; gnomad_vcf_pattern=$3
+run_dir=$1
+filt=$2
+gnomad_vcf_pattern=$3
+genes_file=${4:-}
 
 variant_list=${run_dir}/gnomAD_variant_list_extracted_${filt}.txt.gz
 out=${run_dir}/gnomAD_qualifying_AC_${filt}.tsv
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
-zcat "$variant_list" | awk '{split($1, a, ":"); print a[1] "\t" a[2]}' | sort -k1,1V -k2,2n -u > "$tmp/regions.tsv"
+zcat "$variant_list" \
+  | { if [[ -n ${genes_file} ]]; then awk 'NR==FNR {g[$1]; next} ($4 in g)' "${genes_file}" -; else cat; fi; } \
+  | awk '{split($1, a, ":"); print a[1] "\t" a[2]}' | sort -k1,1V -k2,2n -u > "$tmp/regions.tsv"
 
 printf "ID\tAC_nfe\tAC_amr\tAC_eas\tAC_afr\tAC_sas\tAN_nfe\tAN_amr\tAN_eas\tAN_afr\tAN_sas\n" > "$out"
 for chr in $(cut -f1 "$tmp/regions.tsv" | sort -uV); do
