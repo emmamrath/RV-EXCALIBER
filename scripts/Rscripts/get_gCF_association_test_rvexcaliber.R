@@ -492,6 +492,52 @@ Mountainplot <- function(df, titleC) {
 }
 
 
+# Mountain plot with a chance band.
+# Same running totals as Mountainplot() (cumulative observed - adjusted expected allele count, genes ordered by
+# ranking-dataset P), but drawn as the actual path (no LOESS) and with a grey band of +/- 2 SD expected by chance.
+# The SD assumes Poisson variance (variance = expected count) and that the running total is constrained to end at 0,
+# which both the iCF and gCF guarantee: SD at gene k = sqrt(E_k * (1 - E_k / E_total)), E_k = cumulative expected.
+# z_bridge is only evaluated where at least 1 expected allele remains, because the band shrinks to 0 at the last gene.
+
+chance_band_df <- function(obs, expd, model) {
+  cd  <- cumsum(obs - expd)
+  ce  <- cumsum(expd)
+  tot <- sum(expd)
+  sdb <- sqrt(pmax(ce * (1 - ce / tot), 0))
+  data.frame(Gene_index = seq_along(cd), cum_delta = cd, lo = -2 * sdb, hi = 2 * sdb, Model = model)
+}
+
+chance_band_stats <- function(obs, expd) {
+  cd  <- cumsum(obs - expd)
+  ce  <- cumsum(expd)
+  tot <- sum(expd)
+  ok  <- (tot - ce) >= 1
+  zb  <- cd[ok] / sqrt(ce[ok] * (1 - ce[ok] / tot))
+  c(n_genes               = length(cd),
+    min_cum_delta         = min(cd),
+    max_cum_delta         = max(cd),
+    final_cum_delta       = cd[length(cd)],
+    max_abs_z_bridge      = if (any(ok)) max(abs(zb)) else NA_real_,
+    prop_abs_z_bridge_gt2 = if (any(ok)) mean(abs(zb) > 2) else NA_real_,
+    genes_excluded_from_z = sum(!ok))
+}
+
+MountainplotChanceBand <- function(pd, titleC) {
+  p <- ggplot2::ggplot(pd, ggplot2::aes(x = Gene_index)) +
+    ggplot2::geom_ribbon(ggplot2::aes(ymin = lo, ymax = hi), fill = "grey85") +
+    ggplot2::geom_hline(yintercept = 0, colour = "grey40") +
+    ggplot2::geom_line(ggplot2::aes(y = cum_delta)) +
+    ggplot2::facet_wrap(~ Model, ncol = 1) +
+    ggplot2::ggtitle(titleC) +
+    ggplot2::labs(x       = "Gene index (ordered by ranking-dataset P)",
+                  y       = "Cumulative observed - expected alleles",
+                  caption = "Grey band: +/- 2 SD expected by chance (Poisson, running total constrained to end at 0)") +
+    ggplot2::theme_light()
+  ggplot2::ggsave(paste0("rvexcaliber_testing_", internal_study, "_MountainPlotChanceBand_", filter_names_png),
+                  p, width = 7, height = 6)
+}
+
+
 # End of functions
 
 
@@ -985,5 +1031,32 @@ suppressMessages(
     paste0("internal_study = ", internal_study,"\n","MAF_MCAP = ", MAF_MCAP)
   )
 )
+
+# Mountain plot with chance band, and calibration statistics
+
+mountain_P_order <- mountain[order(mountain$rank_P_rvexcaliber_base_iCFadjust),]
+
+chance_band_pd <- rbind(
+  chance_band_df(mountain_P_order$test_allele_count.y, mountain_P_order$test_gnomAD_allele_count_iCFadjust,    "iCF"),
+  chance_band_df(mountain_P_order$test_allele_count.y, mountain_P_order$test_gnomAD_allele_count_iCFgCFadjust, "iCF and gCF")
+)
+
+suppressMessages(
+  MountainplotChanceBand(chance_band_pd,
+                         paste0("internal_study = ", internal_study, "\n", "MAF_MCAP = ", MAF_MCAP))
+)
+
+chance_band_stats_df <- data.frame(
+  Model = c("iCF", "iCF and gCF"),
+  rbind(chance_band_stats(mountain_P_order$test_allele_count.y, mountain_P_order$test_gnomAD_allele_count_iCFadjust),
+        chance_band_stats(mountain_P_order$test_allele_count.y, mountain_P_order$test_gnomAD_allele_count_iCFgCFadjust)),
+  check.names = FALSE
+)
+
+write.table(chance_band_stats_df,
+            paste0("rvexcaliber_testing_", internal_study, "_MountainPlotCalibration_", filter_names_txt),
+            quote = FALSE, row.names = FALSE, sep = "\t")
+
+print(chance_band_stats_df)
 
 # FIN
