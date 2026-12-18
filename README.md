@@ -25,6 +25,8 @@
  - In addition to testing each gene individually for an excess burden in the main part of this pipeline,
    you can also test a set of genes as one set, such as the provided Huang et al. Cancer predisposition genes:
 
+ - Added gene-set burden testing.
+
 ```
       Rscript RV-EXCALIBER-fork/scripts/Rscripts/panel_burden_test.R  <run_directory> \
          <input_file_prefix> <MAF_threshold>_0.5_<ethnicity>_<rcc_or_hcc>  RV-EXCALIBER-fork/scripts/Rscripts/huang_2018_cancer_predisposition_genes.txt
@@ -725,6 +727,35 @@ This script will generate **10** output files
 |```rvexcaliber_testing_MIGen_BioImage_ExS_QC_MountainPlot_0.001_0.025_nfe_hcc_iCFgCFadjust_rvexcaliber_base.png``` | Mountain plots showcasing the cumulative delta allele count (i.e. ```internal testing allele count-gnomAD allele count```) across all pertinent protein-coding genes |
 |```rvexcaliber_testing_MIGen_BioImage_ExS_QC_MountainPlotChanceBand_0.001_0.025_nfe_hcc_iCFgCFadjust_rvexcaliber_base.png``` | (Fork addition) The same cumulative delta allele counts drawn as the actual path, without LOESS smoothing, one panel per model, with a grey band of +/- 2 SD expected by chance (Poisson variance, running total constrained to end at 0). In small cohorts the running total wanders in long runs by chance and LOESS can make this look like a trend; the band shows whether the path stays within what chance allows |
 |```rvexcaliber_testing_MIGen_BioImage_ExS_QC_MountainPlotCalibration_0.001_0.025_nfe_hcc_iCFgCFadjust_rvexcaliber_base.txt``` | (Fork addition) Calibration statistics for the chance-band plot, per model: range and final value of the cumulative delta, maximum \|z\| against the chance band, and the proportion of genes outside \|z\| = 2 |
+
+### Gene-set burden testing
+
+After the per-gene pipeline has finished, `scripts/Rscripts/get_geneset_association_test_rvexcaliber.R` tests sets of
+genes using the per-sample matrices the pipeline already wrote, so no calibration is repeated. For each set, each
+sample's observed and iCF+gCF-adjusted expected allele counts are summed over the set's genes, and the same
+`rvexcaliber_base` test is applied to the per-sample totals. An exact one-sided Poisson test on the set totals is also
+reported, for sparse sets.
+
+```
+Rscript scripts/Rscripts/get_geneset_association_test_rvexcaliber.R \
+  --outdir=<outdir> --study=<internal_testing_dataset> --filt=<MAF>_<MCAP>_<eth>_<coverage> \
+  --genesets=<file> [--adjust=iCFgCFadjust|iCFadjust] [--include_untested=yes|no] [--untested_gCF=bin|1] [--ranking=FILE] [--min_genes=1]
+```
+
+Gene-set file: tab-separated `set_name<TAB>gene`, one gene per line, or a `.gmt` file.
+
+Genes dropped by the iCF step (fewer than 1 observed or expected allele) are included by default
+(`--include_untested=yes`), because excluding them would bias sets upwards: genes with 0 observed alleles are exactly
+the ones the iCF step drops. They use the existing calibration, with nothing recalculated: expected = raw gnomAD
+expected x the sample's iCF x the gCF of the bin the gene would have been in, found from its values in the ranking
+dataset. Genes not in the ranking dataset get gCF = 1; `--untested_gCF=1` gives all dropped genes gCF = 1, as a
+sensitivity check. `--ranking=FILE` must be the ranking file the per-gene gCF step used (default: the MIGen file in
+`default_ranking_dataset/`). Genes not in the burden matrices at all produce a warning.
+
+| Output | Description |
+| ------ | ------ |
+| `rvexcaliber_testing_<study>_GeneSetAssociations_<filt>_<adjust>_rvexcaliber_base.txt` | One row per gene set: gene counts by status, observed and expected alleles, ratio, carriers, whether the set's expected count passes the allele filter, `p_rvexcaliber`, `p_poisson`, and their BH-adjusted values |
+| `rvexcaliber_testing_<study>_GeneSetGenes_<filt>_<adjust>_rvexcaliber_base.txt` | One row per gene set x gene: status (tested, untested_excluded, untested_added, absent), observed and expected alleles, carriers |
 
 ## A note on result interpretation
 The genomic inflation factor (GIF) measures the calibration of the distribution of the observed P-values to a null uniform distribution of P-values. While GIF values closer to 1 are desired, the extent of the calibration is largely a function of sample size, variant filtering criteria, and the comparator gnomAD ethnicity.
