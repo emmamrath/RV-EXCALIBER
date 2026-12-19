@@ -1,0 +1,65 @@
+# artefact_prone_genes.txt
+# Default artefact-prone gene list for filter_geneset_artefacts_rvexcaliber.R (fork addition).
+#
+# Gene families in which short-read exome data commonly produce false rare variants: highly polymorphic genes,
+# multi-copy or tandemly duplicated families, genes with close paralogs or many pseudogenes, and long repetitive
+# genes. A gene set containing any of these (among the genes that contributed to its test) is removed.
+#
+# Format: one entry per line: <pattern><TAB><reason>. "#" starts a comment.
+# Each pattern is a regular expression matched against the WHOLE gene symbol:
+#   PABPC3      matches only PABPC3
+#   HLA-.*      matches every gene starting with HLA-
+# Edit freely: add genes found to be artefacts in your own data (or pass your run's suspicious_genes.txt as a
+# second file with --artefact_genes=thisfile,suspicious_genes.txt).
+
+# ---- Highly polymorphic immune genes --------------------------------------------------------------------------------
+HLA-.*	HLA region: extreme polymorphism, misplaced reads between HLA genes
+KIR[23]D[LSP][0-9]+[A-Z]*	KIR cluster: copy-number variable, near-identical genes
+LILR[AB][0-9]+	LILR cluster: near-identical genes in the leukocyte receptor complex
+TR[ABDG][VJ][0-9].*	T-cell receptor V/J segments: rearranging, highly similar segments
+TR[ABDG]C[0-9]*	T-cell receptor constant segments
+IG[HKL][VDJ][0-9].*	Immunoglobulin V/D/J segments: rearranging, highly similar segments
+IGH[AGEMD][0-9]*	Immunoglobulin heavy-chain constant genes
+IG[KL]C[0-9]*	Immunoglobulin light-chain constant genes
+
+# ---- Multi-copy and tandemly duplicated families --------------------------------------------------------------------
+H1-[1-6]	Replication-dependent histone H1 genes: multi-copy cluster
+H2AC[0-9]+	Histone H2A cluster genes: near-identical copies
+H2BC[0-9]+L?	Histone H2B cluster genes: near-identical copies
+H3C[0-9]+	Histone H3 cluster genes: near-identical copies
+H4C[0-9]+	Histone H4 cluster genes: near-identical copies
+H2AB[0-9]+	Histone H2A.B: multi-copy X-linked genes
+USP17L[0-9]+	USP17L cluster: dozens of near-identical, copy-number variable copies
+NBPF[0-9]+.*	NBPF family: large near-identical repeat family
+PRAMEF[0-9]+	PRAMEF family: near-identical tandem copies
+GOLGA6L[0-9]+	GOLGA6L family: segmental duplications
+GOLGA8[A-Z0-9]+	GOLGA8 family: segmental duplications
+NPIP[AB][0-9]+	NPIPA/NPIPB families: segmental duplications
+TBC1D3[A-Z]*	TBC1D3 family: segmental duplications
+SPATA31[A-Z0-9]+	SPATA31 family: segmental duplications
+FAM90A[0-9]+[A-Z]*	FAM90A family: segmental duplications
+DUX4.*	DUX4: within D4Z4 macrosatellite repeats
+FRG2[A-Z]*	FRG2 family: subtelomeric duplications
+CT45A[0-9]+	CT45A cancer-testis family: near-identical X-linked copies
+CT47A[0-9]+	CT47A cancer-testis family: near-identical X-linked copies
+GAGE[0-9]+[A-Z]*	GAGE cancer-testis family: near-identical X-linked copies
+XAGE[0-9]+[A-Z]*	XAGE cancer-testis family: near-identical X-linked copies
+SPANX[A-Z0-9]+	SPANX family: near-identical X-linked copies
+OR[0-9]+[A-Z]+[0-9]+[A-Z0-9]*	Olfactory receptors: large family of similar genes, frequent false positives
+UBB	Polyubiquitin gene: tandem repeats of identical units
+UBC	Polyubiquitin gene: tandem repeats of identical units
+
+# ---- Ribosomal protein genes (many processed pseudogenes) -----------------------------------------------------------
+RPL[0-9]+[ALXY]?[0-9]*	Ribosomal protein L genes: many processed pseudogenes
+RPS[0-9]+[ALXY]?[0-9]*	Ribosomal protein S genes: many processed pseudogenes (does not match RPS6K kinases)
+RPLP[0-2]	Ribosomal protein lateral stalk genes: processed pseudogenes
+RPSA	Ribosomal protein SA: processed pseudogenes
+
+# ---- Long repetitive genes ------------------------------------------------------------------------------------------
+MUC[0-9]+[A-Z]*	Mucins: long tandem-repeat domains
+AHNAK2	Long repetitive exon, frequent false positives
+
+# ---- Genes with close paralogs, seen as artefacts in this project ---------------------------------------------------
+PABPC3	Close paralog of PABPC1
+CDC27	Pseudogenes and paralogous sequence, frequent false positives
+

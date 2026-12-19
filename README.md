@@ -170,7 +170,7 @@ cat get_RVBurdenMatrix_gnomAD_rvexcaliber.clean.RunJob.sh
 #!/bin/bash
 set -euo pipefail
 #
-rvexcaliber_shell_scripts=<mydir>/software/RV-EXCALIBER-fork_snapshot_fixed_GENE1_GENE2/RV-EXCALIBER/scripts/shell
+rvexcaliber_shell_scripts=<mydir>/software/RV-EXCALIBER-fork_snapshot/RV-EXCALIBER/scripts/shell
 annovar=<mydir>/software/annovar/annovar
 module load plink
 plink=plink
@@ -197,7 +197,7 @@ cat get_SummaryAssociations_iCF_gCF_rvexcaliber.clean.RunJob.sh
 #!/bin/bash
 set -euo pipefail
 #
-rvexcaliber_shell_scripts=<mydir>/software/RV-EXCALIBER-fork_snapshot_fixed_GENE1_GENE2/RV-EXCALIBER/scripts/shell
+rvexcaliber_shell_scripts=<mydir>/software/RV-EXCALIBER-fork/RV-EXCALIBER/scripts/shell
 annovar=<mydir>/software/annovar/annovar
 module load plink
 plink=plink
