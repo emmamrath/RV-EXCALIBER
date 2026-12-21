@@ -28,6 +28,8 @@
 #                       contributing (default)  genes that were in the test: status "tested" or "untested_added"
 #                       all                     also genes that were absent from the data or excluded, which did
 #                                               not contribute alleles to the result
+#   --min_artefact_alleles  an artefact gene only removes a set if it has at least this many observed alleles in
+#                           the cohort (default 1). 0 removes sets for any artefact gene, as before.
 #   --out             default: the --assoc name with ".txt" replaced by ".without_artefact_genes.txt"
 #
 # Outputs:
@@ -70,6 +72,8 @@ out_file <- get_arg("out", sub("\\.txt$", ".without_artefact_genes.txt", assoc_f
 if (identical(out_file, assoc_file)) out_file <- paste0(assoc_file, ".without_artefact_genes.txt")
 removed_file <- sub("\\.txt$", ".removed_gene_sets.txt", out_file)
 
+min_artefact_alleles <- as.numeric(get_arg("min_artefact_alleles", "1"))
+
 for (f in c(assoc_file, genes_file, artefact_files)) if (!file.exists(f)) stop("File not found: ", f)
 
 
@@ -97,7 +101,9 @@ if (nrow(artefacts) == 0) stop("No entries in artefact gene file(s): ", paste(ar
 
 # ---- Find artefact genes in each gene set ---------------------------------------------------------------------------
 check_status <- if (match_status == "contributing") c("tested", "untested_added") else unique(genes$status)
-checked <- genes[status %in% check_status, .(set_name, gene)]
+# Only artefact genes with observed alleles can drive a set's excess; genes with 0 observed only add expected counts
+checked <- genes[status %in% check_status &
+                   (is.na(observed_alleles) | observed_alleles >= min_artefact_alleles), .(set_name, gene)]
 
 # Each pattern must match the whole gene symbol
 gene_symbols <- unique(checked$gene)

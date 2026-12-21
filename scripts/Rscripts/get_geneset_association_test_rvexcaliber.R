@@ -95,6 +95,7 @@ include_untested <- tolower(get_arg("include_untested", "yes")) %in% c("yes", "y
 untested_gcf     <- tolower(get_arg("untested_gCF", "bin"))
 min_genes        <- as.integer(get_arg("min_genes", "1"))
 out_prefix       <- get_arg("out_prefix", NULL)
+exclude_files    <- get_arg("exclude_genes", NULL)
 
 # Default ranking file: default_ranking_dataset/ of the repository this script is in
 script_path <- sub("^--file=", "", grep("^--file=", commandArgs(trailingOnly = FALSE), value = TRUE)[1])
@@ -388,6 +389,22 @@ for (r in seq_len(nrow(gs))) {
   }
 }
 
+# Genes matching --exclude_genes are removed from every gene set before testing (status "excluded").
+# Same file format as filter_geneset_artefacts_rvexcaliber.R: one pattern per line, matched against the whole
+# gene symbol, optionally followed by a tab and a reason; # starts a comment.
+if (!is.null(exclude_files)) {
+  ex_patterns <- unlist(lapply(strsplit(exclude_files, ",", fixed = TRUE)[[1]], function(f) {
+    if (!file.exists(f)) stop("Exclude-genes file not found: ", f)
+    x <- sub("\r$", "", readLines(f, warn = FALSE))
+    x <- trimws(sub("\t.*$", "", sub("#.*$", "", x)))
+    x[nzchar(x)]
+  }))
+  ex_regex <- paste0("^(", paste(unique(ex_patterns), collapse = "|"), ")$")
+  gs[grepl(ex_regex, gene, perl = TRUE), status := "excluded"]
+  message("genes excluded from gene sets by --exclude_genes: ", data.table::uniqueN(gs[status == "excluded", gene]),
+          " (", nrow(gs[status == "excluded"]), " set-gene pairs)")
+}
+
 test_one_set <- function(set) {
   rows   <- gs[set_name == set]
   use    <- rows[status %in% c("tested", "untested_added")]
@@ -417,6 +434,7 @@ test_one_set <- function(set) {
     n_genes_untested_added    = sum(rows$status == "untested_added"),
     n_genes_untested_excluded = sum(rows$status == "untested_excluded"),
     n_genes_absent            = sum(rows$status == "absent"),
+    n_genes_excluded          = sum(rows$status == "excluded"),
     n_samples                 = length(samples),
     observed_alleles          = O,
     expected_alleles          = E,
@@ -449,8 +467,8 @@ data.table::fwrite(gs[order(set_name, status, gene)], genes_out, sep = "\t", na 
 message("allele filter threshold (set expected count): ", if (is.na(allele_filt)) "not found" else allele_filt)
 message("include_untested: ", if (include_untested) "yes" else "no",
         if (include_untested && adjust_type == "iCFgCFadjust") paste0("  untested_gCF: ", untested_gcf) else "")
-message("written: ", file.path(outdir, assoc_out))
-message("written: ", file.path(outdir, genes_out))
+message("written: ", normalizePath(assoc_out))
+message("written: ", normalizePath(genes_out))
 
 # FIN
 

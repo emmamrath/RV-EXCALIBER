@@ -113,154 +113,345 @@
 
 ```
 qsub get_RVBurdenMatrix_internal_rvexcaliber.clean.RunJob.sh
-
 qsub get_RVBurdenMatrix_gnomAD_rvexcaliber.clean.RunJob.sh
-
 qsub get_SummaryAssociations_iCF_gCF_rvexcaliber.clean.RunJob.sh
+qsub get_final_gene_results_rvexcaliber.RunJob_with_gnomad_ac.sh
 
-# Which genes are the reported burden test output genes
-./get_final_gene_results_rvexcaliber.RunJob.sh
+/my/software/RV-EXCALIBER-fork/scripts/shell/make_reactome_genesets.sh /my/references_and_databases/reactome 2 500
+qsub get_geneset_association_test_rvexcaliber_reactome.sh
 
-module load bcftools
-outdir=$(pwd)
-filt=0.001_0.5_nfe_rcc
-#
-awk -F'\t' 'FNR>1 {print $1}' $outdir/final_gene_results_with_BH_excluding_problematic_genes.tsv $outdir/final_gene_results_excluded_problematic_genes.tsv | sort -u > $outdir/reported_genes.txt
-awk -F'\t' 'NR>1 && $2 < 0.1 {print $1}' $outdir/final_gene_results_with_BH_excluding_problematic_genes.tsv > $outdir/reported_significant_and_suggested_genes.txt
-#
-# Count the number of sample variants in the control gnomad cohort in the reported burden test output genes
-rv_shell=<mydir>/software/RV-EXCALIBER-fork/scripts/shell
-bash $rv_shell/extract_gnomad_qualifying_AC.sh $outdir $filt /srv/scratch/z3531501/multiple_primaries/data/extract_gnomad211_qualifying_AC/gnomad.exomes.r2.1.1.sites.vcf.bgz $outdir/reported_significant_and_suggested_genes.txt
+module load r/4.5.1
+Rscript /my/software/RV-EXCALIBER-fork/scripts/Rscripts/make_go_bp_genesets.R --outdir=/srv/references_and_databases/gene_ontology
+qsub get_geneset_association_test_rvexcaliber_gobiolproc.sh
 
-# Add in the gnomad control sample variants counts to the output report
-./get_final_gene_results_rvexcaliber.RunJob_with_gnomad_ac.sh
+./get_geneset_association_test_rvexcaliber_stringdb.sh
 
 
 cat get_RVBurdenMatrix_internal_rvexcaliber.clean.RunJob.sh
 #!/bin/bash
+#PBS -N get_RVBurdenMatrix_internal_rvexcaliber.clean.RunJob
+#PBS -l select=1:ncpus=4:mem=32gb
+#PBS -l walltime=12:00:00
+#PBS -j oe
 set -euo pipefail
-#
-rvexcaliber_shell_scripts=<mydir>/software/RV-EXCALIBER-fork/scripts/shell
-annovar=<mydir>/software/annovar/annovar
+
+rvexcaliber_shell_scripts=/my/software/RV-EXCALIBER-fork/scripts/shell
+annovar=/my/software/annovar/annovar
 module load plink
 plink=$(which plink)
-bedtools=<mydir>/software/bedtools/bedtools2/bin/bedtools
+bedtools=/my/software/bedtools/bedtools2/bin/bedtools
 module load r/4.5.1
-#
-indir=<mydir>/data/vcf_hg19_to_plink
-outdir=<mydir>/data/vcf_hg19_amrevel_rvex_nfe.DPge10.rcc.rmv3outliers
-internal_dataset=ccvANDmpvardb.PASS.DPge10.rmv5dupls.rmv3outliers
+
+indir=/my/project/data/vcf_hg19_to_plink
+outdir=/my/project/data/vcf_hg19_amrevel_rvex_nfe90_amr7_eas3.DPge10.rcc
+internal_dataset=ccvANDmpvardb.PASS.DPge10.rmv5dupls
 gnomAD_MAF_threshold=0.001
 internal_MAF_threshold=0.01
 MCAP_threshold=0.5
-eth=nfe
+eth=nfe90_amr7_eas3
 coverage=rcc
 job_interval=4
-#
+
 echo 'cd' $rvexcaliber_shell_scripts
 cd $rvexcaliber_shell_scripts
-#
+
 echo 'bash get_RVBurdenMatrix_internal_rvexcaliber.clean.fill_missing_a2.COUNTS_OVERLAPPING_FRAMESHIFT_INDELS_TOGETHER.sh' "$indir" "$outdir" "$internal_dataset" "$gnomAD_MAF_threshold" "$internal_MAF_threshold" "$MCAP_threshold" "$eth" "$coverage" "$job_interval"
 bash get_RVBurdenMatrix_internal_rvexcaliber.clean.fill_missing_a2.COUNTS_OVERLAPPING_FRAMESHIFT_INDELS_TOGETHER.sh "$indir" "$outdir" "$internal_dataset" "$gnomAD_MAF_threshold" "$internal_MAF_threshold" "$MCAP_threshold" "$eth" "$coverage" "$job_interval"
-#
+
 echo 'Finished! outdir:' $outdir
 
 
 cat get_RVBurdenMatrix_gnomAD_rvexcaliber.clean.RunJob.sh
 #!/bin/bash
+#PBS -N get_RVBurdenMatrix_gnomAD_rvexcaliber.clean.RunJob
+#PBS -l select=1:ncpus=1:mem=8gb
+#PBS -l walltime=24:00:00
+#PBS -j oe
 set -euo pipefail
-#
-rvexcaliber_shell_scripts=<mydir>/software/RV-EXCALIBER-fork_snapshot/RV-EXCALIBER/scripts/shell
-annovar=<mydir>/software/annovar/annovar
+
+rvexcaliber_shell_scripts=/my/software/RV-EXCALIBER-fork/scripts/shell
+annovar=/my/software/annovar/annovar
 module load plink
 plink=plink
-bedtools=<mydir>/software/bedtools/bedtools2/bin/bedtools
+bedtools=/my/software/bedtools/bedtools2/bin/bedtools
 module load r/4.5.1
-#
-outdir=<mydir>/data/vcf_hg19_amrevel_rvex_nfe.DPge10.rcc.rmv3outliers
-internal_dataset=ccvANDmpvardb.PASS.DPge10.rmv5dupls.rmv3outliers
+
+outdir=/my/project/data/vcf_hg19_amrevel_rvex_nfe90_amr7_eas3.DPge10.rcc
+internal_dataset=ccvANDmpvardb.PASS.DPge10.rmv5dupls
 gnomAD_MAF_threshold=0.001
 MCAP_threshold=0.5
-eth=nfe
+eth=nfe90_amr7_eas3
 coverage=rcc
-#
+
 echo 'cd' $rvexcaliber_shell_scripts
 cd $rvexcaliber_shell_scripts
-#
+
 echo 'bash get_RVBurdenMatrix_gnomAD_rvexcaliber.clean.COUNTS_OVERLAPPING_FRAMESHIFT_INDELS_TOGETHER.sh' "$outdir" "$internal_dataset" "$gnomAD_MAF_threshold" "$MCAP_threshold" "$eth" "$coverage"
 bash get_RVBurdenMatrix_gnomAD_rvexcaliber.clean.COUNTS_OVERLAPPING_FRAMESHIFT_INDELS_TOGETHER.sh "$outdir" "$internal_dataset" "$gnomAD_MAF_threshold" "$MCAP_threshold" "$eth" "$coverage"
-#
+
 echo 'Finished! outdir:' $outdir
 
 
 cat get_SummaryAssociations_iCF_gCF_rvexcaliber.clean.RunJob.sh
 #!/bin/bash
+#PBS -N get_SummaryAssociations_iCF_gCF_rvexcaliber.clean.RunJob
+#PBS -l select=1:ncpus=1:mem=8gb
+#PBS -l walltime=24:00:00
+#PBS -j oe
 set -euo pipefail
-#
-rvexcaliber_shell_scripts=<mydir>/software/RV-EXCALIBER-fork/RV-EXCALIBER/scripts/shell
-annovar=<mydir>/software/annovar/annovar
+
+rvexcaliber_shell_scripts=/my/software/RV-EXCALIBER-fork/scripts/shell
+annovar=/my/software/annovar/annovar
 module load plink
 plink=plink
-bedtools=<mydir>/software/bedtools/bedtools2/bin/bedtools
+bedtools=/my/software/bedtools/bedtools2/bin/bedtools
 module load r/4.5.1
-#
-outdir=<mydir>/data/vcf_hg19_amrevel_rvex_nfe.DPge10.rcc.rmv3outliers
-internal_testing_dataset=ccvANDmpvardb.PASS.DPge10.rmv5dupls.rmv3outliers
+
+outdir=/my/project/data/vcf_hg19_amrevel_rvex_nfe90_amr7_eas3.DPge10.rcc
+internal_testing_dataset=ccvANDmpvardb.PASS.DPge10.rmv5dupls
 internal_ranking_dataset=NA
 gnomAD_MAF_threshold=0.001
 MCAP_threshold=0.5
-eth=nfe
+eth=nfe90_amr7_eas3
 coverage=rcc
 adjust_type=fulladjust
-#
+
 echo 'cd' $rvexcaliber_shell_scripts
 cd $rvexcaliber_shell_scripts
-#
+
 echo 'bash get_SummaryAssociations_iCF_gCF_rvexcaliber.clean.sh' "$outdir" "$internal_testing_dataset" "$internal_ranking_dataset" "$gnomAD_MAF_threshold" "$MCAP_threshold" "$eth" "$coverage" "$adjust_type"
 bash get_SummaryAssociations_iCF_gCF_rvexcaliber.clean.sh "$outdir" "$internal_testing_dataset" "$internal_ranking_dataset" "$gnomAD_MAF_threshold" "$MCAP_threshold" "$eth" "$coverage" "$adjust_type"
-#
+
 echo 'Finished! outdir:' $outdir
-
-
-cat get_final_gene_results_rvexcaliber.RunJob.sh
-#!/bin/bash
-#
-rvexcaliber_shell_scripts=<mydir>/software/RV-EXCALIBER-fork/scripts/shell
-module load r/4.5.1
-module load bcftools
-#
-outdir=<mydir>/data/vcf_hg19_amrevel_rvex_nfe.DPge10.rcc.rmv3outliers
-internal_dataset=ccvANDmpvardb.PASS.DPge10.rmv5dupls.rmv3outliers
-filt=0.001_0.5_nfe_rcc
-problematic_genes_file=${outdir}/suspicious_genes.txt
-gnomad_ac_file=${outdir}/gnomAD_qualifying_AC_${filt}.tsv
-#
-cd $rvexcaliber_shell_scripts
-#
-bash get_final_gene_results_rvexcaliber.sh "$outdir" "$internal_dataset" "$filt" "$problematic_genes_file"
-#bash extract_gnomad_qualifying_AC.sh $outdir $filt <mydir>/data/extract_gnomad211_qualifying_AC/gnomad.exomes.r2.1.1.sites.vcf.bgz
-#bash get_final_gene_results_rvexcaliber.sh "$outdir" "$internal_dataset" "$filt" "$problematic_genes_file" "$gnomad_ac_file"
 
 
 cat get_final_gene_results_rvexcaliber.RunJob_with_gnomad_ac.sh
 #!/bin/bash
-#
-rvexcaliber_shell_scripts=<mydir>/software/RV-EXCALIBER-fork/scripts/shell
+#PBS -N final_gene_results
+#PBS -l select=1:ncpus=2:mem=32gb
+#PBS -l walltime=12:00:00
+#PBS -j oe
+
+rvexcaliber_shell_scripts=/my/software/RV-EXCALIBER-fork/scripts/shell
 module load r/4.5.1
 module load bcftools
-#
-outdir=<mydir>/data/vcf_hg19_amrevel_rvex_nfe.DPge10.rcc.rmv3outliers
-internal_dataset=ccvANDmpvardb.PASS.DPge10.rmv5dupls.rmv3outliers
-filt=0.001_0.5_nfe_rcc
+
+outdir=/my/project/data/vcf_hg19_amrevel_rvex_nfe90_amr7_eas3.DPge10.rcc
+internal_dataset=ccvANDmpvardb.PASS.DPge10.rmv5dupls
+filt=0.001_0.5_nfe90_amr7_eas3_rcc
 problematic_genes_file=${outdir}/suspicious_genes.txt
 gnomad_ac_file=${outdir}/gnomAD_qualifying_AC_${filt}.tsv
-#
+
+echo 'cd' $rvexcaliber_shell_scripts
 cd $rvexcaliber_shell_scripts
-#
-#bash get_final_gene_results_rvexcaliber.sh "$outdir" "$internal_dataset" "$filt" "$problematic_genes_file"
-#bash extract_gnomad_qualifying_AC.sh $outdir $filt <mydir>/data/extract_gnomad211_qualifying_AC/gnomad.exomes.r2.1.1.sites.vcf.bgz
+
+echo 'bash extract_gnomad_qualifying_AC.sh' $outdir $filt '/my/project/data/extract_gnomad211_qualifying_AC/gnomad.exomes.r2.1.1.sites.vcf.bgz'
+bash extract_gnomad_qualifying_AC.sh $outdir $filt /my/project/data/extract_gnomad211_qualifying_AC/gnomad.exomes.r2.1.1.sites.vcf.bgz
+
+echo 'bash get_final_gene_results_rvexcaliber.sh' "$outdir" "$internal_dataset" "$filt" "$problematic_genes_file" "$gnomad_ac_file"
 bash get_final_gene_results_rvexcaliber.sh "$outdir" "$internal_dataset" "$filt" "$problematic_genes_file" "$gnomad_ac_file"
 
+echo 'Finished! outdir:' $outdir
+echo ''
+
+
+cat get_geneset_association_test_rvexcaliber_reactome.sh
+#!/bin/bash
+#PBS -N get_geneset_association_test_rvexcaliber_reactome
+#PBS -l select=1:ncpus=1:mem=8gb
+#PBS -l walltime=24:00:00
+#PBS -j oe
+set -euo pipefail
+
+rvexcaliber_shell_scripts=/my/software/RV-EXCALIBER-fork/scripts/Rscripts
+annovar=/my/software/annovar/annovar
+module load plink
+plink=plink
+bedtools=/my/software/bedtools/bedtools2/bin/bedtools
+module load r/4.5.1
+
+outdir=/my/project/data/vcf_hg19_amrevel_rvex_nfe90_amr7_eas3.DPge10.rcc
+internal_testing_dataset=ccvANDmpvardb.PASS.DPge10.rmv5dupls
+internal_ranking_dataset=NA
+gnomAD_MAF_threshold=0.001
+MCAP_threshold=0.5
+eth=nfe90_amr7_eas3
+coverage=rcc
+adjust_type=fulladjust
+filt="${gnomAD_MAF_threshold}"_"${MCAP_threshold}"_"${eth}"_"${coverage}"
+
+genesets=/my/references_and_databases/reactome/ReactomePathways_20261218.pathways.tsv
+out_prefix=${outdir}/rvexcaliber_reactome_GeneSet
+assoc_file=${out_prefix}Associations_${filt}_iCFgCFadjust_rvexcaliber_base.txt
+
+echo 'Rscript' $rvexcaliber_shell_scripts'/get_geneset_association_test_rvexcaliber.R \'
+echo '  --outdir='$outdir '\'
+echo '  --out_prefix='$out_prefix '\'
+echo '  --study='$internal_testing_dataset '\'
+echo '  --filt='$filt '\'
+echo '  --genesets='$genesets '\'
+echo '  --include_untested=yes \'
+echo '  --exclude_genes='$rvexcaliber_shell_scripts'/artefact_prone_genes.txt,'$outdir'/suspicious_genes.txt'
+echo ''
+
+Rscript $rvexcaliber_shell_scripts/get_geneset_association_test_rvexcaliber.R \
+  --outdir=$outdir \
+  --out_prefix=$out_prefix \
+  --study=$internal_testing_dataset \
+  --filt=$filt \
+  --genesets=$genesets \
+  --include_untested=yes \
+  --exclude_genes=$rvexcaliber_shell_scripts/artefact_prone_genes.txt,$outdir/suspicious_genes.txt
+echo ''
+
+echo 'Rscript' $rvexcaliber_shell_scripts'/filter_geneset_artefacts_rvexcaliber.R --assoc='$assoc_file '\'
+echo '  --artefact_genes='$rvexcaliber_shell_scripts'/artefact_prone_genes.txt,'$outdir'/suspicious_genes.txt'
+Rscript $rvexcaliber_shell_scripts/filter_geneset_artefacts_rvexcaliber.R --assoc=$assoc_file \
+  --artefact_genes=$rvexcaliber_shell_scripts/artefact_prone_genes.txt,$outdir/suspicious_genes.txt --min_artefact_alleles=1
+echo ''
+
+for infile in "${assoc_file%.txt}".without_artefact_genes.txt "${assoc_file%.txt}".without_artefact_genes.removed_gene_sets.txt; do
+  outfile="${infile%.txt}".with_descriptions.txt
+  echo 'Rscript' $rvexcaliber_shell_scripts'/add_geneset_descriptions_rvexcaliber.R' "$infile" "$genesets" "$outfile"
+  Rscript $rvexcaliber_shell_scripts/add_geneset_descriptions_rvexcaliber.R "$infile" "$genesets" "$outfile"
+  echo ''
+done
+
+echo 'Finished! outdir:' $outdir
+echo ''
+
+
+cat get_geneset_association_test_rvexcaliber_gobiolproc.sh
+#!/bin/bash
+#PBS -N get_geneset_association_test_rvexcaliber_gobiolproc
+#PBS -l select=1:ncpus=1:mem=8gb
+#PBS -l walltime=24:00:00
+#PBS -j oe
+set -euo pipefail
+
+rvexcaliber_shell_scripts=/my/software/RV-EXCALIBER-fork/scripts/Rscripts
+annovar=/my/software/annovar/annovar
+module load plink
+plink=plink
+bedtools=/my/software/bedtools/bedtools2/bin/bedtools
+module load r/4.5.1
+
+outdir=/my/project/data/vcf_hg19_amrevel_rvex_nfe90_amr7_eas3.DPge10.rcc
+internal_testing_dataset=ccvANDmpvardb.PASS.DPge10.rmv5dupls
+internal_ranking_dataset=NA
+gnomAD_MAF_threshold=0.001
+MCAP_threshold=0.5
+eth=nfe90_amr7_eas3
+coverage=rcc
+adjust_type=fulladjust
+filt="${gnomAD_MAF_threshold}"_"${MCAP_threshold}"_"${eth}"_"${coverage}"
+
+genesets=/my/references_and_databases/gene_ontology/GO_BP_20261220.rvexcaliber_genesets.tsv
+out_prefix=${outdir}/rvexcaliber_gobiolproc_GeneSet
+assoc_file=${out_prefix}Associations_${filt}_iCFgCFadjust_rvexcaliber_base.txt
+
+echo 'Rscript' $rvexcaliber_shell_scripts'/get_geneset_association_test_rvexcaliber.R \'
+echo '  --outdir='$outdir '\'
+echo '  --out_prefix='$out_prefix '\'
+echo '  --study='$internal_testing_dataset '\'
+echo '  --filt='$filt '\'
+echo '  --genesets='$genesets '\'
+echo '  --include_untested=yes \'
+echo '  --exclude_genes='$rvexcaliber_shell_scripts'/artefact_prone_genes.txt,'$outdir'/suspicious_genes.txt'
+echo ''
+
+Rscript $rvexcaliber_shell_scripts/get_geneset_association_test_rvexcaliber.R \
+  --outdir=$outdir \
+  --out_prefix=$out_prefix \
+  --study=$internal_testing_dataset \
+  --filt=$filt \
+  --genesets=$genesets \
+  --include_untested=yes \
+  --exclude_genes=$rvexcaliber_shell_scripts/artefact_prone_genes.txt,$outdir/suspicious_genes.txt
+echo ''
+
+echo 'Rscript' $rvexcaliber_shell_scripts'/filter_geneset_artefacts_rvexcaliber.R --assoc='$assoc_file '\'
+echo '  --artefact_genes='$rvexcaliber_shell_scripts'/artefact_prone_genes.txt,'$outdir'/suspicious_genes.txt'
+Rscript $rvexcaliber_shell_scripts/filter_geneset_artefacts_rvexcaliber.R --assoc=$assoc_file \
+  --artefact_genes=$rvexcaliber_shell_scripts/artefact_prone_genes.txt,$outdir/suspicious_genes.txt --min_artefact_alleles=1
+echo ''
+
+for infile in "${assoc_file%.txt}".without_artefact_genes.txt "${assoc_file%.txt}".without_artefact_genes.removed_gene_sets.txt; do
+  outfile="${infile%.txt}".with_descriptions.txt
+  echo 'Rscript' $rvexcaliber_shell_scripts'/add_geneset_descriptions_rvexcaliber.R' "$infile" "$genesets" "$outfile"
+  Rscript $rvexcaliber_shell_scripts/add_geneset_descriptions_rvexcaliber.R "$infile" "$genesets" "$outfile"
+  echo ''
+done
+
+echo 'Finished! outdir:' $outdir
+echo ''
+
+
+cat get_geneset_association_test_rvexcaliber_stringdb.sh
+#!/bin/bash
+#PBS -N get_geneset_association_test_rvexcaliber_stringdb
+#PBS -l select=1:ncpus=1:mem=8gb
+#PBS -l walltime=24:00:00
+#PBS -j oe
+set -euo pipefail
+
+rvexcaliber_shell_scripts=/my/software/RV-EXCALIBER-fork/scripts/Rscripts
+annovar=/my/software/annovar/annovar
+module load plink
+plink=plink
+bedtools=/my/software/bedtools/bedtools2/bin/bedtools
+module load r/4.5.1
+
+outdir=/my/project/data/vcf_hg19_amrevel_rvex_nfe90_amr7_eas3.DPge10.rcc
+internal_testing_dataset=ccvANDmpvardb.PASS.DPge10.rmv5dupls
+internal_ranking_dataset=NA
+gnomAD_MAF_threshold=0.001
+MCAP_threshold=0.5
+eth=nfe90_amr7_eas3
+coverage=rcc
+adjust_type=fulladjust
+filt="${gnomAD_MAF_threshold}"_"${MCAP_threshold}"_"${eth}"_"${coverage}"
+
+echo 'Rscript' $rvexcaliber_shell_scripts'/get_geneset_association_test_rvexcaliber.R \'
+echo '  --outdir='$outdir '\'
+echo '  --study='$internal_testing_dataset '\'
+echo '  --filt='$filt '\'
+echo '  --genesets=/my/project/data/stringdb/bespoke_stringdb_gene_sets.tsv \'
+echo '  --include_untested=yes'
+
+Rscript $rvexcaliber_shell_scripts/get_geneset_association_test_rvexcaliber.R \
+  --outdir=$outdir \
+  --study=$internal_testing_dataset \
+  --filt=$filt \
+  --genesets=/my/project/data/stringdb/bespoke_stringdb_gene_sets.tsv \
+  --include_untested=yes
+echo ''
+
+assoc_file=${outdir}/rvexcaliber_testing_${internal_testing_dataset}_GeneSetAssociations_${filt}_iCFgCFadjust_rvexcaliber_base.txt
+
+echo 'Rscript' $rvexcaliber_shell_scripts'/filter_geneset_artefacts_rvexcaliber.R --assoc='$assoc_file '\'
+echo '  --artefact_genes='$rvexcaliber_shell_scripts'/artefact_prone_genes.txt'
+Rscript $rvexcaliber_shell_scripts/filter_geneset_artefacts_rvexcaliber.R --assoc=$assoc_file \
+  --artefact_genes=$rvexcaliber_shell_scripts/artefact_prone_genes.txt
+#  --artefact_genes=/my/software/RV-EXCALIBER-fork/scripts/Rscripts/artefact_prone_genes.txt,$outdir/suspicious_genes.txt
+echo ''
+
+infile="${outdir}"/rvexcaliber_testing_"${internal_testing_dataset}"_GeneSetAssociations_"${gnomAD_MAF_threshold}"_"${MCAP_threshold}"_"${eth}"_"${coverage}"_iCFgCFadjust_rvexcaliber_base.without_artefact_genes.txt
+outfile="${infile%.txt}".with_descriptions.txt
+ref_file=/my/project/data/stringdb/bespoke_stringdb_gene_sets.tsv
+echo 'Rscript /my/software/RV-EXCALIBER-fork/scripts/Rscripts/add_geneset_descriptions_rvexcaliber.R' $infile $ref_file $outfile
+Rscript /my/software/RV-EXCALIBER-fork/scripts/Rscripts/add_geneset_descriptions_rvexcaliber.R $infile $ref_file $outfile
+echo ''
+
+infile="${outdir}"/rvexcaliber_testing_"${internal_testing_dataset}"_GeneSetAssociations_"${gnomAD_MAF_threshold}"_"${MCAP_threshold}"_"${eth}"_"${coverage}"_iCFgCFadjust_rvexcaliber_base.without_artefact_genes.removed_gene_sets.txt
+outfile="${infile%.txt}".with_descriptions.txt
+ref_file=/my/project/data/stringdb/bespoke_stringdb_gene_sets.tsv
+echo 'Rscript /my/software/RV-EXCALIBER-fork/scripts/Rscripts/add_geneset_descriptions_rvexcaliber.R' $infile $ref_file $outfile
+Rscript /my/software/RV-EXCALIBER-fork/scripts/Rscripts/add_geneset_descriptions_rvexcaliber.R $infile $ref_file $outfile
+echo ''
+
+echo 'Finished! outdir:' $outdir
+echo ''
 ```
 
 ## Table of Contents
