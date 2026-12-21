@@ -37,7 +37,8 @@ count_variants <- function(file, label) {
 int_vars <- count_variants(paste0(ds, "_variant_list_extracted_", filt, ".txt.gz"), "n_variants_cases")
 gno_vars <- count_variants(paste0("gnomAD_variant_list_extracted_", filt, ".txt.gz"), "n_variants_controls")
 
-suspicious <- unique(data.table::fread(suspicious_file, header = FALSE)[[1]])
+sg_lines   <- trimws(readLines(suspicious_file, warn = FALSE))
+suspicious <- unique(sg_lines[sg_lines != "" & !startsWith(sg_lines, "#")])
 
 res <- Reduce(function(a, b) merge(a, b, by = "Gene", all.x = TRUE),
               list(summary_df[, .(Gene, observed, expected, p_rvx)], int_counts, gno_counts, int_vars, gno_vars))
