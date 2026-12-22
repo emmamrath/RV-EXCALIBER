@@ -37,13 +37,20 @@
 #     genes' bin boundaries and given that bin's existing gCF. Genes not in the ranking dataset get gCF = 1.
 #     --untested_gCF=1 gives every untested gene gCF = 1 (useful as a sensitivity check).
 #     With --include_untested=no they are left out of the test and listed.
+#     Untested genes failed the iCF filter, which selects for low observed counts, so with the tested genes' iCF and
+#     gCF they have fewer observed than expected alleles as a group, biasing sets towards a deficit.
+#     --untested_calibration=quintile scales their expected counts so that, within each ranking-dataset quintile (plus
+#     one group for genes not in the ranking dataset), untested genes have observed = expected overall; "global" uses
+#     one factor for all untested genes; "none" (default) leaves them unscaled. Genes matched by --exclude_genes are
+#     left out of the calculation. The factors are written to the log and to the uCF_used column of the genes table.
 #   - "absent": not in the raw matrices at all (no qualifying variants in gnomAD controls or cases, or a gene symbol
 #     that does not match). A warning is printed and they are listed.
 #
 # Usage:
 #   Rscript get_geneset_association_test_rvexcaliber.R \
 #     --outdir=DIR --study=STUDY --filt=MAF_MCAP_eth_coverage --genesets=FILE \
-#     [--adjust=iCFgCFadjust|iCFadjust] [--include_untested=yes|no] [--untested_gCF=bin|1] [--ranking=FILE]
+#     [--adjust=iCFgCFadjust|iCFadjust] [--include_untested=yes|no] [--untested_gCF=bin|1]
+#     [--untested_calibration=none|quintile|global] [--exclude_genes=FILE[,FILE]] [--ranking=FILE]
 #     [--min_genes=1] [--out_prefix=PREFIX]
 #
 #   --outdir            RV-EXCALIBER output directory of the per-gene run
@@ -62,6 +69,9 @@
 #   --include_untested  yes (default) or no, see above
 #   --untested_gCF      bin (default) or 1: gCF for untested genes added with --include_untested=yes and
 #                       --adjust=iCFgCFadjust (with --adjust=iCFadjust no gCF is used for any gene)
+#   --untested_calibration  none (default), quintile or global: calibration of untested genes' expected counts, see above
+#   --exclude_genes     comma-separated files of gene patterns (full-match regex, one per line, optional tab and reason,
+#                       # comments) removed from every gene set before testing (status "excluded")
 #   --ranking           ranking SummaryAssociations file used for the per-gene gCF step (the 10th argument of
 #                       get_gCF_association_test_rvexcaliber.R). Default: the MIGen file in default_ranking_dataset/
 #                       of this repository. Must be the same file the per-gene run used, or the bins will differ.
@@ -71,7 +81,7 @@
 # Outputs (in --outdir):
 #   <out_prefix>Associations_<filt>_<adjust>_rvexcaliber_base.txt   one row per gene set
 #   <out_prefix>Genes_<filt>_<adjust>_rvexcaliber_base.txt          one row per gene set x gene: status, counts,
-#                                                                    and the gCF used for the gene and where it came from
+#                                                                    the gCF used and where it came from, and uCF_used
 #=======================================================================================================================
 
 suppressMessages(library(data.table))
@@ -93,6 +103,7 @@ genesets_file    <- get_arg("genesets")
 adjust_type      <- get_arg("adjust", "iCFgCFadjust")
 include_untested <- tolower(get_arg("include_untested", "yes")) %in% c("yes", "y", "true", "1")
 untested_gcf     <- tolower(get_arg("untested_gCF", "bin"))
+untested_cal     <- tolower(get_arg("untested_calibration", "none"))
 min_genes        <- as.integer(get_arg("min_genes", "1"))
 out_prefix       <- get_arg("out_prefix", NULL)
 exclude_files    <- get_arg("exclude_genes", NULL)
@@ -106,15 +117,32 @@ ranking_file <- get_arg(
             "rvexcaliber_ranking_MIGen_exome_controls_0.001_0.025_nfe_high_coverage_coding_iCFadjust_rvexcaliber_base.txt")
 )
 if (!untested_gcf %in% c("bin", "1")) stop("--untested_gCF must be bin or 1")
+if (!untested_cal %in% c("none", "quintile", "global")) stop("--untested_calibration must be none, quintile or global")
 
 if (is.null(outdir) || is.null(study) || is.null(filt) || is.null(genesets_file)) {
   stop("Usage: Rscript get_geneset_association_test_rvexcaliber.R --outdir=DIR --study=STUDY ",
        "--filt=MAF_MCAP_eth_coverage --genesets=FILE [--adjust=iCFgCFadjust|iCFadjust] ",
-       "[--include_untested=yes|no] [--untested_gCF=bin|1] [--ranking=FILE] [--min_genes=1] [--out_prefix=PREFIX]")
+       "[--include_untested=yes|no] [--untested_gCF=bin|1] [--untested_calibration=none|quintile|global] ",
+       "[--exclude_genes=FILE[,FILE]] [--ranking=FILE] [--min_genes=1] [--out_prefix=PREFIX]")
 }
+
 if (!adjust_type %in% c("iCFgCFadjust", "iCFadjust")) stop("--adjust must be iCFgCFadjust or iCFadjust")
 if (is.null(out_prefix)) out_prefix <- paste0("rvexcaliber_testing_", study, "_GeneSet")
 assoc_mod <- "rvexcaliber_base"
+
+# --exclude_genes patterns, read here because the untested-gene calibration also needs them.
+# Same file format as filter_geneset_artefacts_rvexcaliber.R: one pattern per line, matched against the whole
+# gene symbol, optionally followed by a tab and a reason; # starts a comment.
+ex_regex <- NULL
+if (!is.null(exclude_files)) {
+  ex_patterns <- unlist(lapply(strsplit(exclude_files, ",", fixed = TRUE)[[1]], function(f) {
+    if (!file.exists(f)) stop("Exclude-genes file not found: ", f)
+    x <- sub("\r$", "", readLines(f, warn = FALSE))
+    x <- trimws(sub("\t.*$", "", sub("#.*$", "", x)))
+    x[nzchar(x)]
+  }))
+  ex_regex <- paste0("^(", paste(unique(ex_patterns), collapse = "|"), ")$")
+}
 
 setwd(outdir)
 
@@ -325,6 +353,47 @@ gcf_source_for <- function(g, st) {
   }
   src
 }
+# ---- Calibration of untested genes (--untested_calibration) ---------------------------------------------------------
+# Factor per group = total observed / total expected (raw x iCF x gCF) over all untested genes in the group, excluding
+# --exclude_genes matches. Applied to untested genes' expected counts, so each group has observed = expected overall,
+# as the gCF does for tested genes.
+ucf_group <- character(0)   # calibration group, named by gene
+ucf       <- numeric(0)     # calibration factor, named by group
+if (include_untested && untested_cal != "none") {
+  ug <- setdiff(unique(c(rownames(obs_raw), rownames(exp_raw))), tested_genes)
+  if (!is.null(ex_regex)) ug <- ug[!grepl(ex_regex, ug, perl = TRUE)]
+
+  grp <- stats::setNames(rep("all untested genes", length(ug)), ug)
+  if (untested_cal == "quintile") {
+    src     <- unname(gcf_untested_source[ug])   # NA where no bin was assigned
+    is_bin  <- !is.na(src) & startsWith(src, "bin ")
+    not_bin <- !is.na(src) & !is_bin
+    grp[is_bin]  <- paste0("quintile ", sub("^bin ([0-9]+)\\..*$", "\\1", src[is_bin]))
+    grp[not_bin] <- "not in ranking dataset"
+    if (!any(is_bin)) warning("--untested_calibration=quintile needs bin gCFs (--adjust=iCFgCFadjust and ",
+                              "--untested_gCF=bin); using one factor for all untested genes", call. = FALSE)
+  }
+
+  o_g <- stats::setNames(numeric(length(ug)), ug)
+  e_g <- stats::setNames(numeric(length(ug)), ug)
+  in_o <- ug %in% rownames(obs_raw)
+  in_e <- ug %in% rownames(exp_raw)
+  o_g[in_o] <- rowSums(obs_raw[ug[in_o], , drop = FALSE])
+  e_g[in_e] <- as.vector(exp_raw[ug[in_e], , drop = FALSE] %*% icf_per_sample) *
+               vapply(ug[in_e], untested_gcf_for, numeric(1))
+
+  o_k <- c(tapply(o_g, grp, sum))
+  e_k <- c(tapply(e_g, grp, sum))
+  ucf <- o_k / e_k
+  ucf[!is.finite(ucf)] <- 1
+  ucf_group <- grp
+
+  for (k in sort(names(ucf))) {
+    message("untested calibration, ", k, ": ", sum(grp == k), " genes, observed ", round(o_k[[k]]),
+            ", expected ", signif(e_k[[k]], 5), ", factor ", signif(ucf[[k]], 4))
+  }
+}
+untested_ucf_for <- function(g) if (g %in% names(ucf_group)) ucf[[ucf_group[[g]]]] else 1
 
 allele_filt <- NA_real_
 if (!is.na(gif_file)) {
@@ -366,12 +435,12 @@ gene_obs <- function(g, st) {
 }
 gene_exp <- function(g, st) {
   if (st == "tested") expd[g, ] else if (st == "untested_added") {
-    if (g %in% rownames(exp_raw)) exp_raw[g, ] * icf_per_sample * untested_gcf_for(g) else rep(0, length(samples))
+    if (g %in% rownames(exp_raw)) exp_raw[g, ] * icf_per_sample * untested_gcf_for(g) * untested_ucf_for(g) else rep(0, length(samples))
   } else rep(NA_real_, length(samples))
 }
 
 gs[, `:=`(observed_alleles = NA_real_, expected_alleles = NA_real_, carriers = NA_integer_,
-          gCF_used = NA_real_, gCF_source = NA_character_)]
+          gCF_used = NA_real_, gCF_source = NA_character_, uCF_used = NA_real_)]
 for (r in seq_len(nrow(gs))) {
   g  <- gs$gene[r]
   st <- gs$status[r]
@@ -386,20 +455,12 @@ for (r in seq_len(nrow(gs))) {
     if (st == "tested" && g %in% names(gcf_tested)) gcf_val <- gcf_tested[[g]]
     if (st == "untested_added" && adjust_type == "iCFgCFadjust") gcf_val <- untested_gcf_for(g)
     data.table::set(gs, r, "gCF_used", gcf_val)
+    if (st == "untested_added") data.table::set(gs, r, "uCF_used", untested_ucf_for(g))
   }
 }
 
 # Genes matching --exclude_genes are removed from every gene set before testing (status "excluded").
-# Same file format as filter_geneset_artefacts_rvexcaliber.R: one pattern per line, matched against the whole
-# gene symbol, optionally followed by a tab and a reason; # starts a comment.
-if (!is.null(exclude_files)) {
-  ex_patterns <- unlist(lapply(strsplit(exclude_files, ",", fixed = TRUE)[[1]], function(f) {
-    if (!file.exists(f)) stop("Exclude-genes file not found: ", f)
-    x <- sub("\r$", "", readLines(f, warn = FALSE))
-    x <- trimws(sub("\t.*$", "", sub("#.*$", "", x)))
-    x[nzchar(x)]
-  }))
-  ex_regex <- paste0("^(", paste(unique(ex_patterns), collapse = "|"), ")$")
+if (!is.null(ex_regex)) {
   gs[grepl(ex_regex, gene, perl = TRUE), status := "excluded"]
   message("genes excluded from gene sets by --exclude_genes: ", data.table::uniqueN(gs[status == "excluded", gene]),
           " (", nrow(gs[status == "excluded"]), " set-gene pairs)")
@@ -455,18 +516,18 @@ data.table::setorder(results, p_rvexcaliber, na.last = TRUE)
 data.table::setcolorder(results, c(setdiff(names(results), c("genes_untested_excluded", "genes_absent")),
                                    "genes_untested_excluded", "genes_absent"))
 
-
 # ---- Write -----------------------------------------------------------------------------------------------------------
 suffix     <- paste0(filt, "_", adjust_type, "_", assoc_mod, ".txt")
 assoc_out  <- paste0(out_prefix, "Associations_", suffix)
 genes_out  <- paste0(out_prefix, "Genes_", suffix)
 
-data.table::fwrite(results, assoc_out, sep = "\t", na = "NA")
-data.table::fwrite(gs[order(set_name, status, gene)], genes_out, sep = "\t", na = "NA")
+data.table::fwrite(results, assoc_out, sep = "\t", na = "NA", quote = FALSE)
+data.table::fwrite(gs[order(set_name, status, gene)], genes_out, sep = "\t", na = "NA", quote = FALSE)
 
 message("allele filter threshold (set expected count): ", if (is.na(allele_filt)) "not found" else allele_filt)
 message("include_untested: ", if (include_untested) "yes" else "no",
         if (include_untested && adjust_type == "iCFgCFadjust") paste0("  untested_gCF: ", untested_gcf) else "")
+message("untested_calibration: ", untested_cal)
 message("written: ", normalizePath(assoc_out))
 message("written: ", normalizePath(genes_out))
 
